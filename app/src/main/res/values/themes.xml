@@ -1,0 +1,3 @@
+<resources>
+    <style name="Theme.SOSMoto" parent="android:Theme.DeviceDefault.NoActionBar" />
+</resources>

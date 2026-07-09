@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Ficha de emergencia — SOS Moto</title>
+<meta name="robots" content="noindex, nofollow">
+<style>
+  :root{
+    --bg:#f5f3ee; --surface:#ffffff; --ink:#1c1d1a; --ink-soft:#4a4c47; --border:#ddd7c9;
+    --critical:#a83227; --critical-soft:#f6dcd9; --amber:#d9660b;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --bg:#14161a; --surface:#1b1e23; --ink:#e9e6dd; --ink-soft:#b6b7b1; --border:#32363c;
+      --critical:#ec6b62; --critical-soft:#3a1f1d; --amber:#f0872f; }
+  }
+  *{box-sizing:border-box;}
+  body{margin:0; min-height:100vh; background:var(--bg); color:var(--ink);
+    font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif; line-height:1.5;}
+  .wrap{max-width:480px; margin:0 auto; padding:1.25rem 1.25rem 3rem;}
+  header{display:flex; align-items:center; gap:.6rem; padding:1rem 0 .5rem; color:var(--critical); font-weight:800;
+    text-transform:uppercase; letter-spacing:.04em; font-size:.85rem;}
+  h1{font-size:1.6rem; margin:.1rem 0 1.1rem; text-wrap:balance;}
+  .card{background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:1.1rem 1.2rem; margin-bottom:.9rem;}
+  .blood{display:flex; align-items:center; justify-content:space-between; background:var(--critical-soft); border:1px solid var(--critical);
+    border-radius:12px; padding:1rem 1.2rem; margin-bottom:.9rem;}
+  .blood .label{font-size:.75rem; text-transform:uppercase; letter-spacing:.06em; color:var(--critical); font-weight:700;}
+  .blood .value{font-size:2.4rem; font-weight:800; color:var(--critical);}
+  .field-label{font-size:.72rem; text-transform:uppercase; letter-spacing:.06em; color:var(--ink-soft); font-weight:700; margin-bottom:.3rem;}
+  .field-value{font-size:1.05rem; white-space:pre-wrap;}
+  .contact{display:flex; align-items:center; justify-content:space-between; padding:.7rem 0; border-top:1px solid var(--border);}
+  .contact:first-of-type{border-top:none;}
+  .contact .who{font-weight:600;} .contact .rel{color:var(--ink-soft); font-size:.85rem;}
+  a.call{background:var(--amber); color:#fff; text-decoration:none; font-weight:700; padding:.55rem 1rem; border-radius:8px; font-size:.9rem; white-space:nowrap;}
+  .status{text-align:center; padding:3rem 1rem; color:var(--ink-soft);}
+  .status.error{color:var(--critical);}
+  #app{display:none;}
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <div id="status" class="status">Cargando ficha de emergencia…</div>
+    <div id="app">
+      <header>⚠ Ficha de emergencia — SOS Moto</header>
+      <h1 id="nombre"></h1>
+
+      <div class="blood">
+        <span class="label">Tipo de sangre</span>
+        <span class="value" id="tipoSangre">—</span>
+      </div>
+
+      <div class="card">
+        <div class="field-label">RUT</div>
+        <div class="field-value" id="rut"></div>
+      </div>
+
+      <div class="card" id="condicionesCard">
+        <div class="field-label">Condiciones médicas críticas</div>
+        <div class="field-value" id="condiciones"></div>
+      </div>
+
+      <div class="card" id="medicamentosCard">
+        <div class="field-label">Medicamentos actuales</div>
+        <div class="field-value" id="medicamentos"></div>
+      </div>
+
+      <div class="card" id="contactosCard">
+        <div class="field-label" style="margin-bottom:.6rem">Contactos de emergencia</div>
+        <div id="contactos"></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/firebase-config.js"></script>
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-app.js";
+    import {
+      getFirestore, doc, getDoc, collection, getDocs, query, orderBy, addDoc
+    } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-firestore.js";
+
+    const statusEl = document.getElementById("status");
+    const appEl = document.getElementById("app");
+
+    function showStatus(message, isError) {
+      statusEl.textContent = message;
+      statusEl.classList.toggle("error", Boolean(isError));
+      statusEl.style.display = "block";
+      appEl.style.display = "none";
+    }
+
+    async function main() {
+      const params = new URLSearchParams(window.location.search);
+      const token = params.get("token");
+      if (!token) {
+        showStatus("Este enlace no tiene un código válido.", true);
+        return;
+      }
+      if (!window.FIREBASE_CONFIG) {
+        showStatus("Sitio sin configurar: falta firebase-config.js.", true);
+        return;
+      }
+
+      const app = initializeApp(window.FIREBASE_CONFIG);
+      const db = getFirestore(app);
+
+      const qrSnap = await getDoc(doc(db, "qrCodes", token));
+      if (!qrSnap.exists() || qrSnap.data().activo !== true) {
+        showStatus("Este QR no es válido o fue revocado por su dueño.", true);
+        return;
+      }
+
+      const usuarioId = qrSnap.data().usuarioId;
+      const perfilSnap = await getDoc(doc(db, "perfilesMedicos", usuarioId));
+      if (!perfilSnap.exists() || perfilSnap.data().consentimientoVisibilidadPublica !== true) {
+        showStatus("Esta persona no ha habilitado su ficha pública de emergencia.", true);
+        return;
+      }
+      const perfil = perfilSnap.data();
+
+      document.getElementById("nombre").textContent = perfil.nombreCompleto || "Sin nombre registrado";
+      document.getElementById("rut").textContent = perfil.rut || "—";
+      document.getElementById("tipoSangre").textContent = perfil.tipoSangre || "—";
+
+      // Estas secciones se muestran siempre (con un texto de respaldo si no
+      // hay dato) — nunca se ocultan, para que quede claro que la ficha se
+      // leyó completa y no que algo faltó por cargar.
+      const condiciones = (perfil.condicionesCriticas || "").trim();
+      document.getElementById("condiciones").textContent = condiciones || "Ninguna registrada";
+
+      const medicamentos = (perfil.medicamentosActuales || "").trim();
+      document.getElementById("medicamentos").textContent = medicamentos || "Ninguno registrado";
+
+      const contactosSnap = await getDocs(
+        query(collection(db, "contactosEmergencia", usuarioId, "items"), orderBy("prioridad"))
+      );
+      const contactosList = document.getElementById("contactos");
+      if (contactosSnap.empty) {
+        contactosList.innerHTML = `<div class="field-value">Ninguno registrado</div>`;
+      } else {
+        contactosSnap.forEach((docSnap) => {
+          const c = docSnap.data();
+          const row = document.createElement("div");
+          row.className = "contact";
+          row.innerHTML = `
+            <div>
+              <div class="who">${escapeHtml(c.nombre || "")}</div>
+              <div class="rel">${escapeHtml(c.relacion || "")}</div>
+            </div>
+            <a class="call" href="tel:${encodeURIComponent(c.telefono || "")}">Llamar</a>
+          `;
+          contactosList.appendChild(row);
+        });
+      }
+
+      statusEl.style.display = "none";
+      appEl.style.display = "block";
+
+      addDoc(collection(db, "auditoriaAccesos"), {
+        qrToken: token,
+        usuarioId,
+        tipoAcceso: "publico_emergencia",
+        accessedAtMillis: Date.now()
+      }).catch(() => {});
+    }
+
+    function escapeHtml(value) {
+      const div = document.createElement("div");
+      div.textContent = value;
+      return div.innerHTML;
+    }
+
+    main().catch((err) => {
+      console.error(err);
+      showStatus("No se pudo cargar la ficha. Intenta de nuevo.", true);
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,62 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Cuenta privada: email, teléfono. Nunca se expone a la vista pública
+    // (por eso perfilesMedicos duplica nombre/rut en vez de referenciar esto).
+    match /usuarios/{uid} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+
+    // Ficha médica. Lectura pública SOLO si el dueño activó el consentimiento;
+    // si no, únicamente el propio usuario puede leerla.
+    match /perfilesMedicos/{uid} {
+      allow read: if resource.data.consentimientoVisibilidadPublica == true
+                  || (request.auth != null && request.auth.uid == uid);
+      allow write: if request.auth != null && request.auth.uid == uid;
+    }
+
+    match /contactosEmergencia/{uid}/items/{contactoId} {
+      allow read: if (request.auth != null && request.auth.uid == uid)
+                  || get(/databases/$(database)/documents/perfilesMedicos/$(uid)).data.consentimientoVisibilidadPublica == true;
+      allow write: if request.auth != null && request.auth.uid == uid;
+    }
+
+    // El token de 128 bits ES la credencial del flujo público: cualquiera que lo
+    // conozca (porque escaneó el QR físico) puede resolverlo mientras esté activo.
+    match /qrCodes/{token} {
+      allow read: if resource.data.activo == true
+                  || (request.auth != null && request.auth.uid == resource.data.usuarioId);
+      allow create: if request.auth != null && request.auth.uid == request.resource.data.usuarioId;
+      allow update: if request.auth != null && request.auth.uid == resource.data.usuarioId;
+      allow delete: if false;
+    }
+
+    // Log de accesos: cualquiera puede dejar constancia de un acceso público,
+    // nadie puede leerlo desde el cliente (solo consola/consultas administrativas).
+    match /auditoriaAccesos/{id} {
+      allow create: if true;
+      allow read, update, delete: if false;
+    }
+
+    // Rutas de moto grupo: solo el Jefe de Ruta que la creó administra su propia
+    // ruta. No hay vista de "mis rutas como piloto" en esta fase.
+    match /rutas/{rutaId} {
+      allow read, update, delete: if request.auth != null && resource.data.jefeRutaId == request.auth.uid;
+      allow create: if request.auth != null && request.resource.data.jefeRutaId == request.auth.uid;
+    }
+
+    // Nómina de una ruta. El escaneo de un piloto reutiliza el mismo interruptor
+    // de consentimiento público de perfilesMedicos (ver esa regla arriba) — no se
+    // agrega un segundo tipo de consentimiento para mantener un solo interruptor
+    // de visibilidad médica en toda la app.
+    match /rutaParticipantes/{participanteId} {
+      allow read, delete: if request.auth != null
+                          && get(/databases/$(database)/documents/rutas/$(resource.data.rutaId)).data.jefeRutaId == request.auth.uid;
+      allow create: if request.auth != null
+                    && get(/databases/$(database)/documents/rutas/$(request.resource.data.rutaId)).data.jefeRutaId == request.auth.uid;
+      allow update: if request.auth != null
+                    && get(/databases/$(database)/documents/rutas/$(resource.data.rutaId)).data.jefeRutaId == request.auth.uid;
+    }
+  }
+}
