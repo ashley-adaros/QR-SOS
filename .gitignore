@@ -16,3 +16,4 @@ local.properties
 /app/google-services.json
 /web/public/firebase-config.js
 /web/.firebase/
+/web/public/SOSMoto-apk.zip

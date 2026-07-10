@@ -16,7 +16,12 @@ fun AppNavHost() {
     val navController = rememberNavController()
     val repository = remember { EmergencyProfileRepository() }
 
-    NavHost(navController = navController, startDestination = "auth") {
+    // Firebase Auth ya deja la sesión guardada en el dispositivo; el bug era
+    // que esta pantalla siempre arrancaba en "auth" sin revisarlo primero.
+    val uidPersistido = remember { repository.currentUserId }
+    val startDestination = if (uidPersistido != null) "home/$uidPersistido" else "auth"
+
+    NavHost(navController = navController, startDestination = startDestination) {
         composable("auth") {
             AuthScreen(
                 repository = repository,

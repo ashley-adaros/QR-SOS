@@ -2,6 +2,7 @@ package com.sosmoto.app.data
 
 import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.GoogleAuthProvider
 import com.google.firebase.firestore.FirebaseFirestore
 import java.util.UUID
 import kotlinx.coroutines.channels.awaitClose
@@ -198,16 +199,13 @@ class EmergencyProfileRepository {
         }
     }
 
-    // Usado por el escaneo de nómina en moto-grupos: resuelve el token físico del
-    // QR (casco/carenado) al usuario dueño, igual que hace la web pública.
-    suspend fun resolveToken(token: String): QrToken? {
-        val firestoreDb = firestore
-        return if (firestoreDb != null) {
-            firestoreDb.collection(COLLECTION_QR).document(token).get().await()
-                .toObject(QrToken::class.java)
-        } else {
-            localQrTokens.value.values.find { it.token == token }
-        }
+    // Solo disponible contra Firebase real: no hay equivalente sensato para el
+    // modo local en memoria, así que se rechaza explícitamente en ese caso.
+    suspend fun signInWithGoogleIdToken(idToken: String): Result<String> {
+        val currentAuth = auth
+            ?: return Result.failure(IllegalStateException("Iniciar con Google requiere un proyecto Firebase configurado"))
+        val credential = GoogleAuthProvider.getCredential(idToken, null)
+        return runCatching { currentAuth.signInWithCredential(credential).await().user!!.uid }
     }
 
     fun qrTokenFlow(uid: String): Flow<QrToken?> {

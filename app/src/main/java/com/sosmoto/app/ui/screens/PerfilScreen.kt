@@ -9,10 +9,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -65,19 +70,27 @@ private fun PerfilVista(perfil: PerfilMedico, onEditar: () -> Unit) {
             .verticalScroll(rememberScrollState())
             .padding(20.dp)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+        // Título y botón van en filas separadas (no una junto al otro) para que
+        // el ancho del botón nunca se aplaste en pantallas angostas — eso hacía
+        // que el texto "Editar" se viera partido letra por letra en vertical.
+        Text(
+            "Tu ficha de emergencia",
+            style = MaterialTheme.typography.headlineSmall,
+            modifier = Modifier.fillMaxWidth()
+        )
+        OutlinedButton(
+            onClick = onEditar,
+            modifier = Modifier.padding(top = 10.dp)
         ) {
-            Text("Tu ficha de emergencia", style = MaterialTheme.typography.headlineSmall)
-            OutlinedButton(onClick = onEditar) { Text("Editar") }
+            Icon(Icons.Filled.Edit, contentDescription = null)
+            Spacer(modifier = Modifier.width(6.dp))
+            Text("Editar")
         }
         Text(
             "Esto es lo que verá cualquier persona que escanee tu QR ante un accidente.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 4.dp, bottom = 20.dp)
+            modifier = Modifier.padding(top = 12.dp, bottom = 20.dp)
         )
 
         CampoVista("Nombre completo", perfil.nombreCompleto)

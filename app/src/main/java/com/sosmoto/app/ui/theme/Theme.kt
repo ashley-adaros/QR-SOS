@@ -1,8 +1,6 @@
 package com.sosmoto.app.ui.theme
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 
@@ -20,25 +18,12 @@ private val LightColors = lightColorScheme(
     onSurfaceVariant = InkSoftOnPaper
 )
 
-private val DarkColors = darkColorScheme(
-    primary = HazardAmberDark,
-    onPrimary = Asphalt,
-    secondary = EmergencyRedDark,
-    onSecondary = Asphalt,
-    error = EmergencyRedDark,
-    background = Asphalt,
-    surface = AsphaltSurface,
-    onBackground = InkOnAsphalt,
-    onSurface = InkOnAsphalt,
-    surfaceVariant = InkOnAsphalt.copy(alpha = 0.06f),
-    onSurfaceVariant = InkSoftOnAsphalt
-)
-
+// Fijo en claro a propósito: el modo oscuro automático no le gustó al usuario
+// en pruebas reales, así que la app ya no sigue el tema del sistema.
 @Composable
 fun SosMotoTheme(content: @Composable () -> Unit) {
-    val colors = if (isSystemInDarkTheme()) DarkColors else LightColors
     MaterialTheme(
-        colorScheme = colors,
+        colorScheme = LightColors,
         typography = AppTypography,
         content = content
     )
